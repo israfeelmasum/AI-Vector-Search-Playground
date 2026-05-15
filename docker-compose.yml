@@ -1,0 +1,63 @@
+version: "3.8"
+
+# ============================================================
+# Docker Compose — Vector Search Playground
+# ============================================================
+# Starts PostgreSQL with pgvector.
+# Ollama is included as an optional service (see below).
+#
+# Start just the database:
+#   docker compose up -d postgres
+#
+# Start database + Ollama (for fully local, free embeddings):
+#   docker compose --profile ollama up -d
+
+services:
+
+  # ----------------------------------------------------------
+  # PostgreSQL + pgvector
+  # ----------------------------------------------------------
+  postgres:
+    image: pgvector/pgvector:pg16   # pre-built image with pgvector installed
+    environment:
+      POSTGRES_DB:       vector_playground
+      POSTGRES_USER:     postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./database/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ----------------------------------------------------------
+  # Ollama — local embedding models, no API key needed
+  # ----------------------------------------------------------
+  # This service is OPTIONAL. It only starts when you use:
+  #   docker compose --profile ollama up -d
+  #
+  # After starting, pull an embedding model:
+  #   docker exec -it ollama ollama pull nomic-embed-text
+  #
+  # Then in .env.local set:
+  #   OPENAI_BASE_URL=http://localhost:11434/v1
+  #   OPENAI_API_KEY=ollama
+  #   EMBEDDING_MODEL=nomic-embed-text
+  #
+  # And update database/init.sql: vector(1536) → vector(768)
+  # then recreate the DB: docker compose down -v && docker compose up -d
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]            # only starts with --profile ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama   # persists downloaded models
+
+volumes:
+  postgres_data:
+  ollama_data:
