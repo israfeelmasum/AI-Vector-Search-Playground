@@ -25,15 +25,21 @@ CREATE EXTENSION IF NOT EXISTS vector;
 CREATE TABLE IF NOT EXISTS notes (
   id         SERIAL PRIMARY KEY,
   content    TEXT NOT NULL,
-  embedding  vector(1536),   -- ← change this number to match your model
+  embedding  vector(768),     -- nomic-embed-text (Ollama) = 768 dims; OpenAI text-embedding-3-small = 1536
   created_at TIMESTAMP DEFAULT NOW()
 );
 
--- Step 3: Create an index for fast similarity search.
--- "ivfflat" is an approximate nearest-neighbor index.
--- "vector_cosine_ops" = use cosine distance (best for text embeddings).
--- Note: this index only speeds things up once you have 100+ rows.
-CREATE INDEX IF NOT EXISTS notes_embedding_idx
-  ON notes
-  USING ivfflat (embedding vector_cosine_ops)
-  WITH (lists = 100);
+-- Step 3 (OPTIONAL): Add a vector index for fast search on large datasets.
+--
+-- For learning with < 100 notes: leave this commented out.
+-- pgvector will use a sequential scan, which is perfectly fast and
+-- returns CORRECT results for small datasets.
+--
+-- For production with 1000+ notes: uncomment to speed up searches.
+-- ivfflat divides vectors into clusters (lists). During search it only
+-- scans a subset of clusters (probes). More probes = more accurate but slower.
+--
+-- CREATE INDEX notes_embedding_idx
+--   ON notes
+--   USING ivfflat (embedding vector_cosine_ops)
+--   WITH (lists = 100);   -- tune lists ≈ sqrt(num_rows)

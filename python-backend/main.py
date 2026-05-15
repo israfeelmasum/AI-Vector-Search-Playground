@@ -22,6 +22,8 @@ import httpx
 import psycopg2
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from dotenv import load_dotenv
 
@@ -33,6 +35,10 @@ app = FastAPI(
     description="Learn how embeddings and vector search work.",
     version="1.0.0",
 )
+
+# Serve the UI from the static/ folder
+_static = os.path.join(os.path.dirname(__file__), "static")
+app.mount("/static", StaticFiles(directory=_static), name="static")
 
 # Allow the Next.js frontend (localhost:3000) to call this backend.
 # In a real app you'd restrict this to specific origins.
@@ -125,8 +131,8 @@ class SearchRequest(BaseModel):
 
 @app.get("/")
 def root():
-    """Health check — visit http://localhost:8000/docs for the interactive API."""
-    return {"status": "ok", "message": "Vector Search Playground API is running."}
+    """Serve the UI."""
+    return FileResponse(os.path.join(_static, "index.html"))
 
 
 @app.post("/api/notes")
@@ -191,6 +197,9 @@ async def search_notes(request: SearchRequest):
     conn = get_connection()
     try:
         with conn.cursor() as cur:
+            # ivfflat.probes controls how many index buckets to scan.
+            # Higher = more accurate but slower. 10 is good for small datasets.
+            cur.execute("SET ivfflat.probes = 10;")
             cur.execute(
                 """
                 SELECT

@@ -51,6 +51,9 @@ export async function POST(request: NextRequest) {
     //
     // ORDER BY embedding <=> $1 sorts by most similar first.
     // LIMIT 5 returns only the top 5 results.
+    // SET ivfflat.probes = 10 improves recall for small datasets.
+    // The default is 1 (fast but misses results when < 100 rows exist).
+    await pool.query("SET ivfflat.probes = 10");
     const result = await pool.query(
       `SELECT
         id,

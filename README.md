@@ -2,6 +2,8 @@
 
 A beginner-friendly, one-page app that teaches you how AI embeddings and vector databases work — by actually using them.
 
+![Vector Search Playground — live demo showing search results powered by Ollama + pgvector](docs/screenshots/preview.png)
+
 You write notes, the app converts them into vectors using an AI model, stores them in PostgreSQL with pgvector, and lets you search by *meaning*, not keywords.
 
 Works with **OpenAI** (cloud, paid) or **Ollama** (free, runs fully on your own machine).

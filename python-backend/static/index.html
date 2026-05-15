@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vector Search Playground</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #f0f4ff;
+      --surface: #ffffff;
+      --primary: #4f46e5;
+      --primary-dark: #3730a3;
+      --primary-light: #e0e7ff;
+      --success: #059669;
+      --success-light: #d1fae5;
+      --error: #dc2626;
+      --error-light: #fee2e2;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --radius: 12px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); line-height: 1.6; min-height: 100vh; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 40px 20px 80px; }
+
+    /* Header */
+    .site-header { text-align: center; margin-bottom: 48px; }
+    .site-header h1 { font-size: 2rem; font-weight: 800; color: var(--primary); margin-bottom: 8px; }
+    .site-header p { color: var(--muted); }
+    .badge { display:inline-block; background:var(--primary-light); color:var(--primary);
+      font-size:.75rem; font-weight:700; padding:3px 10px; border-radius:20px; margin-top:8px; }
+
+    /* Section */
+    .section { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius);
+      padding:32px; margin-bottom:28px; box-shadow:0 1px 4px rgba(0,0,0,.08); }
+    .section-label { display:inline-block; font-size:.7rem; font-weight:700; letter-spacing:.1em;
+      text-transform:uppercase; color:var(--primary); background:var(--primary-light);
+      border-radius:6px; padding:3px 10px; margin-bottom:12px; }
+    .section h2 { font-size:1.3rem; font-weight:700; margin-bottom:20px; }
+
+    /* Concept grid */
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+    @media(max-width:560px){.grid{grid-template-columns:1fr;}}
+    .card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:18px; }
+    .card .icon { font-size:1.5rem; margin-bottom:8px; }
+    .card h3 { font-size:.9rem; font-weight:700; color:var(--primary); margin-bottom:6px; }
+    .card p { font-size:.85rem; color:var(--muted); line-height:1.5; }
+
+    /* Flow */
+    .flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:16px; font-size:.82rem; }
+    .flow-step { background:var(--primary-light); color:var(--primary); border-radius:6px; padding:5px 12px; font-weight:600; }
+    .flow-arrow { color:var(--muted); }
+
+    /* Form */
+    label.lbl { display:block; font-size:.85rem; font-weight:600; color:var(--muted); margin-bottom:8px; }
+    textarea, input[type=text] { width:100%; padding:12px 14px; border:1px solid var(--border);
+      border-radius:8px; font-size:.95rem; font-family:inherit; color:var(--text);
+      background:var(--bg); resize:vertical; outline:none; transition:border-color .15s; }
+    textarea:focus, input:focus { border-color:var(--primary); background:#fff; }
+    textarea { min-height:110px; }
+    .hint { font-size:.78rem; color:var(--muted); margin-top:6px; }
+    .btn { display:inline-flex; align-items:center; gap:8px; padding:10px 22px;
+      border:none; border-radius:8px; font-size:.9rem; font-weight:600; cursor:pointer;
+      background:var(--primary); color:#fff; margin-top:14px; transition:background .15s; }
+    .btn:hover { background:var(--primary-dark); }
+    .btn:disabled { opacity:.55; cursor:not-allowed; }
+
+    /* Status */
+    .status { margin-top:14px; padding:10px 14px; border-radius:8px; font-size:.88rem; font-weight:500; display:none; }
+    .ok  { background:var(--success-light); color:var(--success); }
+    .err { background:var(--error-light); color:var(--error); }
+
+    /* Results */
+    .results { margin-top:20px; display:flex; flex-direction:column; gap:14px; }
+    .result { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:16px 18px; }
+    .result-hd { display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .rank { font-size:.78rem; font-weight:700; color:var(--muted); }
+    .sim-badge { font-size:.78rem; font-weight:700; padding:3px 10px; border-radius:20px;
+      background:var(--primary-light); color:var(--primary); }
+    .content { font-size:.92rem; margin-bottom:10px; white-space:pre-wrap; }
+    .explanation { font-size:.78rem; color:var(--muted); font-style:italic;
+      border-top:1px solid var(--border); padding-top:8px; }
+
+    /* Spinner */
+    .spin { display:inline-block; width:14px; height:14px; border:2px solid rgba(255,255,255,.4);
+      border-top-color:#fff; border-radius:50%; animation:spin .6s linear infinite; }
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* Footer */
+    footer { text-align:center; color:var(--muted); font-size:.8rem; margin-top:48px; }
+    footer a { color:var(--primary); }
+    code { background:#f1f5f9; padding:1px 5px; border-radius:4px; font-size:.85em; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <header class="site-header">
+    <h1>Vector Search Playground</h1>
+    <p>Learn how AI embeddings and vector databases work — hands-on.</p>
+    <span class="badge">Powered by Ollama + pgvector</span>
+  </header>
+
+  <!-- Section 1: Introduction -->
+  <section class="section">
+    <span class="section-label">Section 1</span>
+    <h2>What is Vector Search?</h2>
+    <div class="grid">
+      <div class="card">
+        <div class="icon">📐</div>
+        <h3>What is a Vector?</h3>
+        <p>A vector is just a list of numbers, like <code>[0.12, -0.34, 0.87, ...]</code>. Each number is a coordinate in a high-dimensional space — like GPS, but with 768 dimensions.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🧠</div>
+        <h3>What is an Embedding?</h3>
+        <p>An embedding is a vector that represents the <em>meaning</em> of text. An AI model reads your text and outputs numbers that capture what it's about. Similar meanings → similar numbers.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🗄️</div>
+        <h3>What is a Vector Database?</h3>
+        <p>A regular database stores text. A vector database also stores vectors and can search them by <em>similarity</em>. Here we use PostgreSQL + pgvector — SQL + vector search in one tool.</p>
+      </div>
+      <div class="card">
+        <div class="icon">🔍</div>
+        <h3>Semantic vs Keyword Search</h3>
+        <p>Keyword search finds exact word matches. Semantic search finds notes with similar <em>meaning</em>. Search "canine pet" and still find a note about "dog care" — no shared words needed!</p>
+      </div>
+    </div>
+    <div class="flow">
+      <span class="flow-step">Your text</span><span class="flow-arrow">→</span>
+      <span class="flow-step">Ollama (nomic-embed-text)</span><span class="flow-arrow">→</span>
+      <span class="flow-step">768 numbers (vector)</span><span class="flow-arrow">→</span>
+      <span class="flow-step">PostgreSQL + pgvector</span><span class="flow-arrow">→</span>
+      <span class="flow-step">Cosine similarity search</span><span class="flow-arrow">→</span>
+      <span class="flow-step">Ranked results</span>
+    </div>
+  </section>
+
+  <!-- Section 2: Add Note -->
+  <section class="section">
+    <span class="section-label">Section 2</span>
+    <h2>Add a Note</h2>
+    <label class="lbl" for="note">Write a short note or document:</label>
+    <textarea id="note" placeholder="Example: Dogs are loyal pets that love to play fetch and go on walks."></textarea>
+    <p class="hint">Your text → Ollama generates 768 numbers → stored in PostgreSQL with <code>vector(768)</code>.</p>
+    <button class="btn" id="saveBtn" onclick="saveNote()">Save &amp; Embed</button>
+    <div class="status" id="noteStatus"></div>
+  </section>
+
+  <!-- Section 3: Search -->
+  <section class="section">
+    <span class="section-label">Section 3</span>
+    <h2>Search by Meaning</h2>
+    <label class="lbl" for="query">Ask a question or describe what you are looking for:</label>
+    <input type="text" id="query" placeholder="Example: What animals make good companions?" onkeydown="if(event.key==='Enter')searchNotes()" />
+    <p class="hint">Your query is vectorized, then pgvector runs: <code>ORDER BY embedding &lt;=&gt; $query LIMIT 5</code></p>
+    <button class="btn" id="searchBtn" onclick="searchNotes()">Search Similar Notes</button>
+    <div class="status" id="searchStatus"></div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <footer>
+    <p>Vector Search Playground &mdash; built for learning &nbsp;·&nbsp;
+      <a href="https://github.com/israfeelmasum/AI-Vector-Search-Playground" target="_blank">GitHub</a>
+      &nbsp;·&nbsp;
+      <a href="https://github.com/pgvector/pgvector" target="_blank">pgvector</a>
+    </p>
+  </footer>
+</div>
+
+<script>
+  // ---- Save Note ----
+  async function saveNote() {
+    const content = document.getElementById('note').value.trim();
+    if (!content) return;
+    const btn = document.getElementById('saveBtn');
+    const st  = document.getElementById('noteStatus');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> Generating embedding…';
+    st.style.display = 'none';
+
+    try {
+      const res  = await fetch('/api/notes', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({content})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || data.error || 'Unknown error');
+      st.className = 'status ok';
+      st.textContent = `✅ Note saved! (ID: ${data.id})  Embedding generated by Ollama and stored in PostgreSQL.`;
+      document.getElementById('note').value = '';
+    } catch(e) {
+      st.className = 'status err';
+      st.textContent = '❌ ' + e.message;
+    } finally {
+      st.style.display = 'block';
+      btn.disabled = false;
+      btn.innerHTML = 'Save &amp; Embed';
+    }
+  }
+
+  // ---- Search ----
+  async function searchNotes() {
+    const query = document.getElementById('query').value.trim();
+    if (!query) return;
+    const btn = document.getElementById('searchBtn');
+    const st  = document.getElementById('searchStatus');
+    const res_div = document.getElementById('results');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spin"></span> Searching…';
+    st.style.display = 'none';
+    res_div.innerHTML = '';
+
+    try {
+      const res  = await fetch('/api/search', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({query})
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || data.error || 'Unknown error');
+
+      if (data.results.length === 0) {
+        res_div.innerHTML = '<p style="text-align:center;color:var(--muted);padding:16px">No notes yet — add some in Section 2 first!</p>';
+        return;
+      }
+
+      data.results.forEach((r, i) => {
+        const pct  = Math.round(r.similarity * 100);
+        const label = pct >= 90 ? `${pct}% — Very similar`
+                    : pct >= 70 ? `${pct}% — Similar`
+                    : pct >= 50 ? `${pct}% — Somewhat related`
+                    : `${pct}% — Loosely related`;
+        res_div.innerHTML += `
+          <div class="result">
+            <div class="result-hd">
+              <span class="rank">#${i+1} — Note ID ${r.id}</span>
+              <span class="sim-badge">${label}</span>
+            </div>
+            <div class="content">${escHtml(r.content)}</div>
+            <div class="explanation">💡 This matched because its meaning is close to your query. Similarity is measured by cosine distance between vectors in 768-dimensional space.</div>
+          </div>`;
+      });
+    } catch(e) {
+      st.className = 'status err';
+      st.textContent = '❌ ' + e.message;
+      st.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = 'Search Similar Notes';
+    }
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+</script>
+</body>
+</html>
